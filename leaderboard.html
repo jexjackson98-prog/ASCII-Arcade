@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>ASCII_ARCADE // LEADERBOARD_HUB</title>
+<script src="./leaderboard-client.js" onerror="console.warn('[Leaderboard] client script missing.')"></script>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; min-height: 100vh; background: #000;
+    font-family: 'Courier New', Courier, monospace; color: #33ff33;
+  }
+  body { display: flex; flex-direction: column; align-items: center; padding: 20px 12px; }
+  #wrap { width: 100%; max-width: 480px; }
+  h1 { font-size: 20px; text-align: center; letter-spacing: 1.5px; text-shadow: 0 0 8px #0f0; margin-bottom: 4px; }
+  #sub { text-align: center; font-size: 11px; color: #6fcf6f; margin-bottom: 20px; }
+
+  .gameCard {
+    border: 1px solid #1f8f1f; border-radius: 6px; background: #001200;
+    padding: 12px 14px; margin-bottom: 14px;
+  }
+  .gameCard h2 { margin: 0 0 4px; font-size: 15px; letter-spacing: 1px; }
+  .gameCard .desc { font-size: 11.5px; color: #9fdf9f; margin-bottom: 8px; }
+  .gameCard .playBtn {
+    display: inline-block; background: #001a00; color: #33ff33; border: 1px solid #33ff33;
+    font-family: inherit; font-size: 13px; padding: 8px 16px; border-radius: 4px;
+    text-decoration: none; margin-bottom: 10px;
+  }
+  .gameCard .playBtn:active { background: #0f0; color: #000; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { text-align: left; padding: 3px 6px; }
+  th { color: #6fcf6f; border-bottom: 1px solid #1f8f1f; font-weight: normal; }
+  td.rank { color: #ffd24d; width: 26px; }
+  .empty { font-size: 11px; color: #3a6b3a; padding: 6px 2px; }
+
+  .adSlot {
+    width: 100%; max-width: 320px; min-height: 50px; margin: 18px auto 0;
+    border: 1px dashed #1f8f1f; border-radius: 4px;
+    display: flex; align-items: center; justify-content: center;
+    text-align: center; color: #3a6b3a; font-size: 10.5px; line-height: 1.5; padding: 6px 10px;
+  }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <h1>&gt; ASCII_ARCADE.HUB</h1>
+  <div id="sub">shared leaderboard for every game in the series</div>
+
+  <!--
+    Add a new .gameCard block for each future game. `data-game-id` must
+    match the LEADERBOARD_GAME_ID each game's own file submits scores under.
+  -->
+  <div class="gameCard" data-game-id="subway-runner">
+    <h2>SUBWAY_RUNNER.EXE</h2>
+    <div class="desc">Dodge, shoot, survive. Score accelerates the longer you last.</div>
+    <a class="playBtn" href="./subway-runner/index.html">PLAY</a>
+    <table>
+      <thead><tr><th></th><th>NAME</th><th>SCORE</th></tr></thead>
+      <tbody class="scoreRows"><tr><td colspan="3" class="empty">Loading…</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="gameCard" data-game-id="sudoku">
+    <h2>ASCII_SUDOKU.EXE</h2>
+    <div class="desc">Classic sudoku, terminal-style. Daily challenge included.</div>
+    <a class="playBtn" href="./sudoku/index.html">PLAY</a>
+    <table>
+      <thead><tr><th></th><th>NAME</th><th>SCORE</th></tr></thead>
+      <tbody class="scoreRows"><tr><td colspan="3" class="empty">Loading…</td></tr></tbody>
+    </table>
+  </div>
+
+  <!-- ADMOB_BANNER_MOUNT: mount a banner AdView/element here on the hub page -->
+  <div class="adSlot">the everwatching eye is oh so sleepy. does it dream?</div>
+</div>
+
+<script>
+// NOTE ON SUGGESTED REPO LAYOUT so the relative links above resolve:
+//   /leaderboard.html            <- this file, set as the repo's GitHub Pages entry point
+//   /leaderboard-client.js
+//   /subway-runner/index.html
+//   /sudoku/index.html
+// Each game's index.html includes ../leaderboard-client.js via a relative
+// path if you nest it that way, or you can keep one shared copy at the
+// root and adjust each game's <script src> to match your actual layout.
+
+async function renderBoards() {
+  const cards = document.querySelectorAll('.gameCard');
+  for (const card of cards) {
+    const gameId = card.dataset.gameId;
+    const tbody = card.querySelector('.scoreRows');
+    if (!window.LeaderboardClient) {
+      tbody.innerHTML = '<tr><td colspan="3" class="empty">Leaderboard client not loaded.</td></tr>';
+      continue;
+    }
+    try {
+      const rows = await window.LeaderboardClient.fetchTop(gameId, 10);
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="3" class="empty">No scores yet — be the first.</td></tr>';
+      } else {
+        tbody.innerHTML = rows.map((r, i) =>
+          `<tr><td class="rank">${i + 1}</td><td>${(r.name || 'ANON').slice(0, 12)}</td><td>${r.score}</td></tr>`
+        ).join('');
+      }
+    } catch (err) {
+      tbody.innerHTML = '<tr><td colspan="3" class="empty">Couldn\'t load scores.</td></tr>';
+      console.error(err);
+    }
+  }
+}
+renderBoards();
+</script>
+</body>
+</html>
