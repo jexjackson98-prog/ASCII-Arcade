@@ -6,7 +6,7 @@
 <title>ASCII_SUDOKU.EXE</title>
 <!-- Optional shared leaderboard client — see leaderboard.html / leaderboard-client.js.
      Adjust the relative path below to match your actual repo layout. -->
-<script src="./leaderboard-client.js" onerror="console.warn('[Leaderboard] shared client not found — running with local stub only.')"></script>
+<script type="module" src="./leaderboard-client.js" onerror="console.warn('[Leaderboard] shared client not found — running with local stub only.')"></script>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
@@ -97,6 +97,12 @@
 
       <div class="screen active" id="scr-start">
         <h1>&gt; ASCII_SUDOKU.EXE</h1>
+        <div style="margin-bottom:6px;">
+          <label style="font-size:10.5px;color:#6fcf6f;letter-spacing:0.5px;">LEADERBOARD NAME</label><br>
+          <input id="playerNameInput" type="text" maxlength="20" placeholder="ANON"
+            style="background:#000f00;border:1px solid #1f8f1f;color:#33ff33;font-family:inherit;
+            font-size:13px;padding:6px 8px;border-radius:4px;width:170px;text-align:center;margin-top:4px;">
+        </div>
         <div class="bodytext" id="startStats"></div>
         <div class="menuGrid">
           <button class="btn small" id="easyBtn">EASY</button>
@@ -186,6 +192,8 @@
         <div id="finalBanner" class="newHigh" style="display:none;"></div>
         <div class="bodytext" id="finalStats"></div>
         <div id="finalAchvWrap"></div>
+        <button class="btn small" id="submitScoreBtn">SUBMIT TO LEADERBOARD</button>
+        <div class="statline" id="leaderboardStatus"></div>
         <!-- ADMOB_BANNER_MOUNT: mount a banner AdView/element inside #adSlot-final -->
         <div class="adSlot" id="adSlot-final">the everwatching eye is oh so sleepy. does it dream?</div>
         <button class="btn gold" id="doubleCreditsBtn">▶ WATCH AD: DOUBLE CREDITS</button>
@@ -234,6 +242,7 @@ const DEFAULT_SAVE = {
   version: 1,
   highScore: 0,
   credits: 0,
+  playerName: '',
   settings: { sound: true, crt: true },
   stats: {
     puzzlesSolved: 0,
@@ -300,10 +309,15 @@ function showInterstitialAd(placement) {
   return new Promise((resolve) => setTimeout(() => resolve(true), 400));
 }
 
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+}
+
 const LEADERBOARD_GAME_ID = 'sudoku';
 function submitLeaderboardScore(score) {
-  if (window.LeaderboardClient) return window.LeaderboardClient.submit(LEADERBOARD_GAME_ID, score);
-  console.log('[Leaderboard] stub submit (no shared client loaded):', score);
+  const name = (save.playerName && save.playerName.trim()) ? save.playerName.trim().slice(0, 20) : 'ANON';
+  if (window.LeaderboardClient) return window.LeaderboardClient.submit(LEADERBOARD_GAME_ID, score, name);
+  console.log('[Leaderboard] stub submit (no shared client loaded):', score, name);
   return Promise.resolve(true);
 }
 function fetchLeaderboardTop(n = 10) {
@@ -717,7 +731,6 @@ function finalizeRun() {
 
   const runCtx = { outcome: runOutcome, difficulty: currentDifficulty, mistakes, hintsUsed, elapsedMs, parMs: diff.parSeconds * 1000, score };
   const newlyUnlocked = checkAchievements(runCtx);
-  submitLeaderboardScore(score);
 
   // Ad frequency: starts light, ramps with difficulty and cumulative playtime.
   // Only rolled on a successful solve — failing already has its own ad offer.
@@ -733,6 +746,30 @@ function finalizeRun() {
   overPhase = 'final';
   renderFinalScreen(newlyUnlocked, elapsedMs, diff, priorHigh);
   renderOverlay();
+  attemptLeaderboardSubmit();
+}
+
+async function attemptLeaderboardSubmit() {
+  const statusEl = document.getElementById('leaderboardStatus');
+  const btn = document.getElementById('submitScoreBtn');
+  btn.disabled = true;
+  if (!window.LeaderboardClient) {
+    statusEl.style.color = '#ff8888';
+    statusEl.textContent = 'Leaderboard offline — this file needs to be served over http(s) (a local server, or GitHub Pages), not opened directly as a file:// page. Browsers block the leaderboard script from loading that way.';
+    btn.disabled = false;
+    return;
+  }
+  statusEl.style.color = '#6fcf6f';
+  statusEl.textContent = 'Submitting...';
+  const ok = await submitLeaderboardScore(score);
+  if (ok) {
+    statusEl.style.color = '#66ff66';
+    statusEl.textContent = `✓ Submitted as ${(save.playerName && save.playerName.trim()) || 'ANON'}`;
+  } else {
+    statusEl.style.color = '#ff8888';
+    statusEl.textContent = '✗ Submission failed — check the browser console for details.';
+    btn.disabled = false;
+  }
 }
 
 async function onDoubleCredits() {
@@ -972,14 +1009,13 @@ function toggleCrt() { save.settings.crt = !save.settings.crt; saveGame(); apply
 
 function renderLeaderboardScreen() {
   document.getElementById('leaderboardBody').innerHTML =
-    `Your high score: <b>${save.highScore}</b><br><br>` +
-    `Online leaderboard isn't connected yet — <code>submitLeaderboardScore()</code> and ` +
-    `<code>fetchLeaderboardTop()</code> defer to the shared LeaderboardClient (see leaderboard-client.js).`;
+    `Your high score: <b>${save.highScore}</b><br><br>Loading global scores...`;
   fetchLeaderboardTop(10).then(rows => {
-    if (rows.length) {
-      document.getElementById('leaderboardBody').innerHTML +=
-        '<br><br>' + rows.map((r, i) => `${i + 1}. ${r.name || 'ANON'} — ${r.score}`).join('<br>');
-    }
+    const list = rows.length
+      ? rows.map((r, i) => `${i + 1}. ${escapeHtml(r.name || 'ANON')} — ${r.score}`).join('<br>')
+      : 'No scores yet — be the first.';
+    document.getElementById('leaderboardBody').innerHTML =
+      `Your high score: <b>${save.highScore}</b><br><br>${list}`;
   });
 }
 
@@ -1041,6 +1077,7 @@ document.getElementById('resetSaveBtn').addEventListener('click', () => {
 document.getElementById('watchAdBtn').addEventListener('click', () => { playSound('button'); onWatchAdRevive(); });
 document.getElementById('noThanksBtn').addEventListener('click', () => { playSound('button'); finalizeRun(); });
 document.getElementById('doubleCreditsBtn').addEventListener('click', () => { playSound('button'); onDoubleCredits(); });
+document.getElementById('submitScoreBtn').addEventListener('click', () => { playSound('button'); attemptLeaderboardSubmit(); });
 document.getElementById('newPuzzleBtn').addEventListener('click', () => { playSound('button'); endToMenu(); });
 
 /* =========================================================================
@@ -1049,6 +1086,12 @@ document.getElementById('newPuzzleBtn').addEventListener('click', () => { playSo
 loadGame();
 applySettingsToUI();
 renderStartStats();
+const playerNameInput = document.getElementById('playerNameInput');
+playerNameInput.value = save.playerName || '';
+playerNameInput.addEventListener('change', () => {
+  save.playerName = playerNameInput.value.trim().slice(0, 20);
+  saveGame();
+});
 updateHud();
 renderOverlay();
 draw();
@@ -1056,3 +1099,6 @@ requestAnimationFrame(loop);
 </script>
 </body>
 </html>
+
+
+
