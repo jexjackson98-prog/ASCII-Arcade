@@ -10,7 +10,7 @@
   If this file is ever opened on its own without that sibling script present,
   the 404 is caught below and the game just falls back to its local stub.
 -->
-<script src="./leaderboard-client.js" onerror="console.warn('[Leaderboard] shared client not found — running with local stub only.')"></script>
+<script type="module" src="./leaderboard-client.js" onerror="console.warn('[Leaderboard] shared client not found — running with local stub only.')"></script>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
@@ -151,6 +151,12 @@
       <!-- START MENU -->
       <div class="screen active" id="scr-start">
         <h1>&gt; ASCII_SUBWAY_RUNNER.EXE</h1>
+        <div style="margin-bottom:6px;">
+          <label style="font-size:10.5px;color:#6fcf6f;letter-spacing:0.5px;">LEADERBOARD NAME</label><br>
+          <input id="playerNameInput" type="text" maxlength="20" placeholder="ANON"
+            style="background:#000f00;border:1px solid #1f8f1f;color:#33ff33;font-family:inherit;
+            font-size:13px;padding:6px 8px;border-radius:4px;width:170px;text-align:center;margin-top:4px;">
+        </div>
         <div class="bodytext" id="startStats"></div>
         <button class="btn" id="startBtn">START RUN</button>
         <button class="btn" id="dailyBtn">DAILY CHALLENGE</button>
@@ -244,6 +250,8 @@
         <div id="finalNewHigh" class="newHigh" style="display:none;">*** NEW HIGH SCORE ***</div>
         <div class="bodytext" id="finalStats"></div>
         <div id="finalAchvWrap"></div>
+        <button class="btn small" id="submitScoreBtn">SUBMIT TO LEADERBOARD</button>
+        <div class="statline" id="leaderboardStatus"></div>
         <!-- ADMOB_BANNER_MOUNT: mount a banner AdView/element inside #adSlot-final -->
         <div class="adSlot" id="adSlot-final">the everwatching eye is oh so sleepy. does it dream?</div>
         <button class="btn gold" id="doubleCreditsBtn">▶ WATCH AD: DOUBLE CREDITS</button>
@@ -288,6 +296,7 @@ const DEFAULT_SAVE = {
   version: 1,
   highScore: 0,
   credits: 0,
+  playerName: '',
   settings: { sound: true, crt: true },
   stats: {
     runsPlayed: 0,
@@ -367,14 +376,19 @@ function showInterstitialAd(placement) {
   return new Promise((resolve) => setTimeout(() => resolve(true), 400));
 }
 
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+}
+
 const LEADERBOARD_GAME_ID = 'subway-runner';
 
 function submitLeaderboardScore(score) {
   // Prefers the shared cross-game client (leaderboard-client.js) if it's
   // loaded from the family hub page; falls back to a harmless local stub
   // so this file still runs standalone if that script isn't present.
-  if (window.LeaderboardClient) return window.LeaderboardClient.submit(LEADERBOARD_GAME_ID, score);
-  console.log('[Leaderboard] stub submit (no shared client loaded):', score);
+  const name = (save.playerName && save.playerName.trim()) ? save.playerName.trim().slice(0, 20) : 'ANON';
+  if (window.LeaderboardClient) return window.LeaderboardClient.submit(LEADERBOARD_GAME_ID, score, name);
+  console.log('[Leaderboard] stub submit (no shared client loaded):', score, name);
   return Promise.resolve(true);
 }
 
@@ -861,6 +875,12 @@ async function onWatchAdRevive() {
   }
 }
 
+function resetSubmitScoreButton() {
+  const btn = document.getElementById('submitScoreBtn');
+  btn.textContent = 'SUBMIT TO LEADERBOARD';
+  btn.disabled = false;
+}
+
 function finalizeRun() {
   if (runFinalized) return;
   runFinalized = true;
@@ -888,7 +908,6 @@ function finalizeRun() {
   };
   const newlyUnlocked = checkAchievements(runCtx);
 
-  submitLeaderboardScore(score);
   saveGame();
   playSound('gameover');
 
@@ -903,7 +922,37 @@ function finalizeRun() {
     : '';
   document.getElementById('doubleCreditsBtn').disabled = lastCreditsEarned <= 0;
   document.getElementById('doubleCreditsBtn').textContent = '▶ WATCH AD: DOUBLE CREDITS';
+  resetSubmitScoreButton();
   renderOverlay();
+  attemptLeaderboardSubmit();
+}
+
+async function attemptLeaderboardSubmit() {
+  const statusEl = document.getElementById('leaderboardStatus');
+  const btn = document.getElementById('submitScoreBtn');
+  btn.textContent = 'SUBMITTING...';
+  btn.disabled = true;
+  if (!window.LeaderboardClient) {
+    statusEl.style.color = '#ff8888';
+    statusEl.textContent = 'Leaderboard offline — this file needs to be served over http(s) (a local server, or GitHub Pages), not opened directly as a file:// page. Browsers block the leaderboard script from loading that way.';
+    btn.textContent = '✗ TRY AGAIN';
+    btn.disabled = false;
+    return;
+  }
+  statusEl.style.color = '#6fcf6f';
+  statusEl.textContent = 'Submitting...';
+  const ok = await submitLeaderboardScore(score);
+  if (ok) {
+    statusEl.style.color = '#66ff66';
+    statusEl.textContent = `✓ Submitted as ${(save.playerName && save.playerName.trim()) || 'ANON'}`;
+    btn.textContent = '✓ SUBMITTED';
+    btn.disabled = true;
+  } else {
+    statusEl.style.color = '#ff8888';
+    statusEl.textContent = '✗ Submission failed — check the browser console for details.';
+    btn.textContent = '✗ TRY AGAIN';
+    btn.disabled = false;
+  }
 }
 
 async function onDoubleCredits() {
@@ -1048,6 +1097,7 @@ function loop(t) {
 /* ---------------- run lifecycle ---------------- */
 function startRun(daily) {
   dailyModeActive = !!daily;
+  resetSubmitScoreButton();
   rand = dailyModeActive ? mulberry32(hashStringToInt(todayStr())) : Math.random;
   resetGame();
   state = 'playing'; overPhase = null;
@@ -1157,14 +1207,13 @@ function toggleCrt() { save.settings.crt = !save.settings.crt; saveGame(); apply
 
 function renderLeaderboardScreen() {
   document.getElementById('leaderboardBody').innerHTML =
-    `Your high score: <b>${save.highScore}</b><br><br>` +
-    `Online leaderboard isn't connected yet — <code>submitLeaderboardScore()</code> and ` +
-    `<code>fetchLeaderboardTop()</code> are stubbed and ready to wire up to a backend.`;
+    `Your high score: <b>${save.highScore}</b><br><br>Loading global scores...`;
   fetchLeaderboardTop(10).then(rows => {
-    if (rows.length) {
-      document.getElementById('leaderboardBody').innerHTML +=
-        '<br><br>' + rows.map((r, i) => `${i + 1}. ${r.name} — ${r.score}`).join('<br>');
-    }
+    const list = rows.length
+      ? rows.map((r, i) => `${i + 1}. ${escapeHtml(r.name || 'ANON')} — ${r.score}`).join('<br>')
+      : 'No scores yet — be the first.';
+    document.getElementById('leaderboardBody').innerHTML =
+      `Your high score: <b>${save.highScore}</b><br><br>${list}`;
   });
 }
 
@@ -1215,6 +1264,7 @@ document.getElementById('resetSaveBtn').addEventListener('click', () => {
 document.getElementById('watchAdBtn').addEventListener('click', () => { playSound("button"); onWatchAdRevive(); });
 document.getElementById('noThanksBtn').addEventListener('click', () => { playSound("button"); finalizeRun(); });
 document.getElementById('doubleCreditsBtn').addEventListener('click', () => { playSound("button"); onDoubleCredits(); });
+document.getElementById('submitScoreBtn').addEventListener('click', () => { playSound("button"); attemptLeaderboardSubmit(); });
 document.getElementById('restartBtn').addEventListener('click', () => { playSound("button"); startRun(dailyModeActive); });
 
 /* =========================================================================
@@ -1223,6 +1273,12 @@ document.getElementById('restartBtn').addEventListener('click', () => { playSoun
 loadGame();
 applySettingsToUI();
 renderStartStats();
+const playerNameInput = document.getElementById('playerNameInput');
+playerNameInput.value = save.playerName || '';
+playerNameInput.addEventListener('change', () => {
+  save.playerName = playerNameInput.value.trim().slice(0, 20);
+  saveGame();
+});
 numLanes = 3; playerLane = 1; lives = 3; ammo = 0; score = 0;
 entities = []; bullets = []; particles = [];
 chipLives.textContent = '♥♥♥··';
