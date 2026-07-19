@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>ASCII_SUBWAY_RUNNER.EXE</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; min-height: 100vh; background: #000;
+    font-family: 'Courier New', Courier, monospace; color: #33ff33;
+  }
+  body {
+    display: flex; flex-direction: column; align-items: center;
+    padding: 14px 10px 20px; user-select: none;
+  }
+  #phone {
+    width: 100%; max-width: 400px; display: flex; flex-direction: column; gap: 10px;
+  }
+
+  /* HUD */
+  #hud {
+    display: flex; flex-direction: column; gap: 6px;
+    border: 1px solid #1f8f1f; border-radius: 6px;
+    padding: 8px 10px; background: #001200;
+  }
+  #hudTop { display: flex; justify-content: space-between; align-items: baseline; }
+  #hudScore { font-size: 20px; font-weight: bold; text-shadow: 0 0 6px #0f0; letter-spacing: 1px; }
+  #hudBest { font-size: 12px; color: #6fcf6f; }
+  #hudBottom { display: flex; justify-content: space-between; gap: 6px; }
+  .chip {
+    flex: 1; text-align: center; font-size: 15px; padding: 4px 2px;
+    border: 1px solid #1f8f1f; border-radius: 4px; background: #000f00;
+    letter-spacing: 0.5px;
+  }
+  #chipLives { color: #4da6ff; }
+  #chipAmmo { color: #ffee55; }
+  #chipLanes { color: #cc66ff; }
+  #pauseBtn {
+    background: #001a00; color: #33ff33; border: 1px solid #1f8f1f;
+    font-family: inherit; font-size: 13px; padding: 2px 10px; border-radius: 4px; cursor: pointer;
+  }
+
+  /* Screen */
+  #screenWrap { position: relative; width: 100%; }
+  canvas {
+    background: #000; display: block; width: 100%; height: auto;
+    border-radius: 6px;
+    box-shadow: 0 0 2px #0f0 inset, 0 0 16px rgba(0,255,0,0.45);
+  }
+  #scan {
+    position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none;
+    border-radius: 6px;
+    background: repeating-linear-gradient(rgba(0,0,0,0) 0px, rgba(0,0,0,0) 2px,
+      rgba(0,255,0,0.05) 3px, rgba(0,255,0,0.05) 3px);
+  }
+  #overlay {
+    position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(0,0,0,0.92); border-radius: 6px; overflow: hidden;
+  }
+  .screen {
+    display: none; flex-direction: column; align-items: center;
+    text-align: center; padding: 14px; width: 100%; height: 100%;
+    overflow-y: auto; box-sizing: border-box;
+  }
+  .screen.active { display: flex; }
+  .screen h1 { font-size: 16px; letter-spacing: 1.5px; text-shadow: 0 0 8px #0f0; margin: 4px 0 8px; }
+  .screen h2 { font-size: 13px; color: #6fcf6f; margin: 10px 0 6px; letter-spacing: 1px; }
+  .bodytext { font-size: 12.5px; line-height: 1.7; color: #9fdf9f; max-width: 320px; }
+  .statline { font-size: 11.5px; color: #6fcf6f; margin: 2px 0; }
+  .btn {
+    background: #001a00; color: #33ff33; border: 1px solid #33ff33;
+    font-family: inherit; font-size: 14px; padding: 10px 18px; margin: 5px 3px;
+    cursor: pointer; border-radius: 4px; letter-spacing: 0.5px; width: 100%; max-width: 280px;
+  }
+  .btn:active { background: #0f0; color: #000; }
+  .btn.small { font-size: 12px; padding: 7px 10px; width: auto; min-width: 110px; }
+  .btn.danger { border-color: #ff5555; color: #ff8888; }
+  .btn.gold { border-color: #ffd24d; color: #ffd24d; }
+  .btn[disabled] { opacity: 0.35; cursor: default; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+  .menuGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 100%; max-width: 300px; margin-top: 6px; }
+  .menuGrid .btn { margin: 0; width: 100%; font-size: 12.5px; padding: 10px 4px; }
+  .list { width: 100%; max-width: 340px; text-align: left; margin-top: 6px; }
+  .listItem {
+    border: 1px solid #1f8f1f; border-radius: 4px; padding: 7px 9px; margin-bottom: 6px;
+    display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px;
+  }
+  .listItem.locked { opacity: 0.45; }
+  .listItem .meta { font-size: 10.5px; color: #6fcf6f; }
+  .glyphPreview { font-size: 16px; width: 22px; text-align: center; }
+  #crashText { color: #ff5c5c; font-size: 13px; line-height: 1.8; text-shadow: 0 0 6px #ff0000; }
+  #crashText .prompt { color: #6fcf6f; }
+  .newHigh { color: #ffd24d; font-size: 13px; text-shadow: 0 0 6px #ffd24d; margin: 4px 0; }
+  .achvToast { color: #cc66ff; font-size: 11.5px; margin: 2px 0; }
+  #closeToast { position: absolute; top: 4px; right: 8px; }
+
+  /* Controls */
+  #controls { display: flex; gap: 8px; }
+  .ctrlBtn {
+    flex: 1; background: #001a00; color: #33ff33; border: 1px solid #33ff33;
+    font-family: inherit; font-size: 15px; padding: 16px 6px;
+    cursor: pointer; border-radius: 6px; letter-spacing: 0.5px;
+  }
+  .ctrlBtn:active { background: #0f0; color: #000; }
+  #hint { font-size: 10.5px; color: #1f8f1f; text-align: center; line-height: 1.5; }
+</style>
+</head>
+<body>
+
+<div id="phone">
+
+  <div id="hud">
+    <div id="hudTop">
+      <span id="hudScore">SCORE 0</span>
+      <button id="pauseBtn">II PAUSE</button>
+      <span id="hudBest">BEST 0</span>
+    </div>
+    <div id="hudBottom">
+      <div class="chip" id="chipLives">♥♥♥··</div>
+      <div class="chip" id="chipAmmo">AMMO 0</div>
+      <div class="chip" id="chipLanes">LANES 3</div>
+    </div>
+  </div>
+
+  <div id="screenWrap">
+    <canvas id="game"></canvas>
+    <div id="scan"></div>
+
+    <div id="overlay">
+
+      <!-- START MENU -->
+      <div class="screen active" id="scr-start">
+        <h1>&gt; ASCII_SUBWAY_RUNNER.EXE</h1>
+        <div class="bodytext" id="startStats"></div>
+        <button class="btn" id="startBtn">START RUN</button>
+        <button class="btn" id="dailyBtn">DAILY CHALLENGE</button>
+        <div class="menuGrid">
+          <button class="btn small" id="shopBtn">SHOP</button>
+          <button class="btn small" id="achvBtn">ACHIEVEMENTS</button>
+          <button class="btn small" id="howtoBtn">HOW TO PLAY</button>
+          <button class="btn small" id="settingsBtn">SETTINGS</button>
+          <button class="btn small" id="leaderboardBtn" style="grid-column: span 2;">LEADERBOARD</button>
+        </div>
+      </div>
+
+      <!-- HOW TO PLAY -->
+      <div class="screen" id="scr-howto">
+        <h1>&gt; HOW_TO_PLAY</h1>
+        <div class="bodytext">
+          Arrows / A-D or the on-screen buttons switch lanes.<br>Space / F or FIRE shoots.<br><br>
+          <span style="color:#4da6ff">+</span> heals &nbsp;
+          <span style="color:#ffee55">G</span> gun ammo &nbsp;
+          <span style="color:#cc66ff">L</span> new lane<br><br>
+          Score climbs on its own and speeds up the longer you survive
+          &mdash; obstacles fall faster too.
+        </div>
+        <button class="btn" onclick="showScreen('start')">BACK</button>
+      </div>
+
+      <!-- SHOP -->
+      <div class="screen" id="scr-shop">
+        <h1>&gt; SKIN_SHOP</h1>
+        <div class="statline" id="shopCredits">CREDITS: 0</div>
+        <div class="list" id="shopList"></div>
+        <button class="btn" onclick="showScreen('start')">BACK</button>
+      </div>
+
+      <!-- ACHIEVEMENTS -->
+      <div class="screen" id="scr-achv">
+        <h1>&gt; ACHIEVEMENTS</h1>
+        <div class="statline" id="achvProgress"></div>
+        <div class="list" id="achvList"></div>
+        <button class="btn" onclick="showScreen('start')">BACK</button>
+      </div>
+
+      <!-- SETTINGS -->
+      <div class="screen" id="scr-settings">
+        <h1>&gt; SETTINGS</h1>
+        <div class="row">
+          <button class="btn small" id="soundToggleBtn">SOUND: ON</button>
+          <button class="btn small" id="crtToggleBtn">CRT FX: ON</button>
+        </div>
+        <h2>DANGER ZONE</h2>
+        <button class="btn danger small" id="resetSaveBtn">RESET SAVE DATA</button>
+        <button class="btn" style="margin-top:14px;" onclick="showScreen('start')">BACK</button>
+      </div>
+
+      <!-- LEADERBOARD -->
+      <div class="screen" id="scr-leaderboard">
+        <h1>&gt; LEADERBOARD</h1>
+        <div class="bodytext" id="leaderboardBody">Loading...</div>
+        <button class="btn" onclick="showScreen('start')">BACK</button>
+      </div>
+
+      <!-- PAUSED -->
+      <div class="screen" id="scr-paused">
+        <h1>&gt; PAUSED</h1>
+        <div class="bodytext">The train is holding at the station.</div>
+        <button class="btn" id="resumeBtn">RESUME</button>
+        <button class="btn small" id="pauseSoundBtn">SOUND: ON</button>
+        <button class="btn danger" id="quitBtn">QUIT TO MENU</button>
+      </div>
+
+      <!-- CRASH / REVIVE OFFER -->
+      <div class="screen" id="scr-crash">
+        <h1>&gt; SYSTEM_FAILURE</h1>
+        <div id="crashText">
+          <span class="prompt">&gt;</span> FATAL_ERROR :: CONNECTION_TERMINATED<br>
+          <span class="prompt">&gt;</span> Your IP has been blocked.<br>
+          <span class="prompt">&gt;</span> REASON: TRAIN_COLLISION_DETECTED
+        </div>
+        <div class="statline" id="crashScore" style="margin-top:10px;"></div>
+        <button class="btn gold" id="watchAdBtn">▶ WATCH AD TO CONTINUE</button>
+        <button class="btn" id="noThanksBtn">NO THANKS</button>
+      </div>
+
+      <!-- FINAL RECAP -->
+      <div class="screen" id="scr-final">
+        <h1>&gt; RUN_TERMINATED</h1>
+        <div id="finalNewHigh" class="newHigh" style="display:none;">*** NEW HIGH SCORE ***</div>
+        <div class="bodytext" id="finalStats"></div>
+        <div id="finalAchvWrap"></div>
+        <button class="btn gold" id="doubleCreditsBtn">▶ WATCH AD: DOUBLE CREDITS</button>
+        <button class="btn" id="restartBtn">RESTART</button>
+        <button class="btn" onclick="endToMenu()">MAIN MENU</button>
+      </div>
+
+    </div>
+  </div>
+
+  <div id="controls">
+    <button class="ctrlBtn" id="leftBtn">◀ LANE</button>
+    <button class="ctrlBtn" id="fireBtn">FIRE</button>
+    <button class="ctrlBtn" id="rightBtn">LANE ▶</button>
+  </div>
+  <div id="hint">score climbs on its own and speeds up the longer you survive &mdash; obstacles fall faster too</div>
+
+</div>
+
+<script>
+/* =========================================================================
+   ASCII SUBWAY RUNNER
+   Single-file build. Sections are organized so pieces (Save, Sound, Ads,
+   Leaderboard, Achievements) can be lifted into future ASCII-game projects
+   with minimal changes.
+   ========================================================================= */
+
+/* ---------------------------------------------------------------------
+   SAVE SYSTEM  (localStorage — works once hosted for real, e.g. GitHub
+   Pages / a Play Store WebView wrapper. One JSON blob, one key.)
+   --------------------------------------------------------------------- */
+const SAVE_KEY = 'asciiRunnerSave_v1';
+
+const DEFAULT_SAVE = {
+  version: 1,
+  highScore: 0,
+  credits: 0,
+  settings: { sound: true, crt: true },
+  stats: {
+    runsPlayed: 0,
+    longestRunMs: 0,
+    totalScore: 0,
+    obstaclesDestroyed: 0,
+    bulletsFired: 0,
+    ammoCollected: 0,
+    healsCollected: 0,
+    lanesCollected: 0,
+    creditsEarnedLifetime: 0,
+    creditsSpent: 0,
+  },
+  achievements: {},          // id -> true
+  unlocked: { skins: ['classic'] },
+  equippedSkin: 'classic',
+  daily: { date: '', bestScore: 0, played: false },
+};
+
+let save = structuredClone(DEFAULT_SAVE);
+
+function loadGame() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      save = {
+        ...structuredClone(DEFAULT_SAVE),
+        ...parsed,
+        stats: { ...DEFAULT_SAVE.stats, ...(parsed.stats || {}) },
+        settings: { ...DEFAULT_SAVE.settings, ...(parsed.settings || {}) },
+        unlocked: { skins: (parsed.unlocked && parsed.unlocked.skins) || ['classic'] },
+        daily: { ...DEFAULT_SAVE.daily, ...(parsed.daily || {}) },
+        achievements: parsed.achievements || {},
+      };
+    }
+  } catch (err) {
+    console.error('[Save] load failed, using defaults:', err);
+  }
+}
+
+function saveGame() {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+  } catch (err) {
+    console.error('[Save] write failed:', err);
+  }
+}
+
+function resetSaveData() {
+  localStorage.removeItem(SAVE_KEY);
+  save = structuredClone(DEFAULT_SAVE);
+  applySettingsToUI();
+  renderStartStats();
+}
+
+/* ---------------------------------------------------------------------
+   STUB HOOKS — safe to call now, meant to be swapped for real services
+   later without touching any other code.
+   --------------------------------------------------------------------- */
+function playSound(name) {
+  if (!save.settings.sound) return;
+  // TODO: hook up real audio (e.g. an <audio> pool or WebAudio buffers).
+  // console.debug('[Sound]', name);
+}
+
+function showRewardedAd(placement) {
+  // TODO: replace with a real ad SDK call (e.g. AdMob rewarded ad).
+  // Must resolve `true` if the user watched to completion, `false` otherwise.
+  console.log(`[Ads] requesting rewarded ad for "${placement}"`);
+  return new Promise((resolve) => setTimeout(() => resolve(true), 700));
+}
+
+function submitLeaderboardScore(score) {
+  // TODO: POST to a real backend (Firebase, PlayFab, Play Games Services, etc).
+  console.log('[Leaderboard] stub submit:', score);
+  return Promise.resolve(true);
+}
+
+function fetchLeaderboardTop(n = 10) {
+  // TODO: fetch real ranked scores from a backend.
+  console.log('[Leaderboard] stub fetch top', n);
+  return Promise.resolve([]);
+}
+
+function awardCredits(amount) {
+  save.credits += amount;
+  save.stats.creditsEarnedLifetime += amount;
+  saveGame();
+}
+
+/* ---------------------------------------------------------------------
+   COSMETICS
+   --------------------------------------------------------------------- */
+const SKINS = [
+  { id: 'classic', name: 'Classic Green', glyph: '@', color: '#66ff66', cost: 0, source: 'default' },
+  { id: 'cyber',   name: 'Cyber Pink',    glyph: '@', color: '#ff2fd4', cost: 0, source: 'achv_sharpshooter25' },
+  { id: 'blaze',   name: 'Blaze',         glyph: '@', color: '#ff8800', cost: 0, source: 'achv_score2000' },
+  { id: 'ghost',   name: 'Ghost Protocol',glyph: 'Ω', color: '#e6e6e6', cost: 0, source: 'achv_survive180' },
+  { id: 'grinder', name: 'Daily Grinder', glyph: '@', color: '#ffffff', cost: 0, source: 'achv_dailygrinder' },
+  { id: 'matrix',  name: 'Matrix',        glyph: '1', color: '#00ff41', cost: 80,  source: 'shop' },
+  { id: 'ice',     name: 'Ice',           glyph: '@', color: '#8fdcff', cost: 80,  source: 'shop' },
+  { id: 'gold',    name: 'Gold Rush',     glyph: '$', color: '#ffd24d', cost: 150, source: 'shop' },
+  { id: 'void',    name: 'Void',          glyph: '\u25CF', color: '#9d4dff', cost: 220, source: 'shop' },
+];
+
+/* ---------------------------------------------------------------------
+   ACHIEVEMENTS  (17 total — score, survival, kills, pickups, lifetime)
+   check(save, run) receives the persistent save plus the just-finished
+   run's stats; run may be {} when checked outside of a run (e.g. shop).
+   --------------------------------------------------------------------- */
+const ACHIEVEMENTS = [
+  { id: 'first_blood',      name: 'First Blood',       desc: 'Destroy an obstacle with your gun.',            reward: null,      check: (s, r) => (r.obstaclesDestroyed || 0) >= 1 },
+  { id: 'sharpshooter25',   name: 'Sharpshooter',      desc: 'Destroy 25 obstacles (lifetime).',               reward: 'cyber',   check: (s) => s.stats.obstaclesDestroyed >= 25 },
+  { id: 'exterminator100',  name: 'Exterminator',      desc: 'Destroy 100 obstacles (lifetime).',              reward: null,      check: (s) => s.stats.obstaclesDestroyed >= 100 },
+  { id: 'score_100',        name: 'Getting Started',   desc: 'Score 100+ in a single run.',                    reward: null,      check: (s, r) => (r.score || 0) >= 100 },
+  { id: 'score_500',        name: 'Runner',            desc: 'Score 500+ in a single run.',                    reward: null,      check: (s, r) => (r.score || 0) >= 500 },
+  { id: 'score_2000',       name: 'Legend',            desc: 'Score 2000+ in a single run.',                   reward: 'blaze',   check: (s, r) => (r.score || 0) >= 2000 },
+  { id: 'survive_60',       name: 'One Minute Warning',desc: 'Survive 60 seconds in a run.',                   reward: null,      check: (s, r) => (r.survivalMs || 0) >= 60000 },
+  { id: 'survive_180',      name: 'Ghost Protocol',    desc: 'Survive 3 minutes in a run.',                    reward: 'ghost',   check: (s, r) => (r.survivalMs || 0) >= 180000 },
+  { id: 'marathoner10',     name: 'Marathoner',        desc: 'Play 10 runs (lifetime).',                      reward: null,      check: (s) => s.stats.runsPlayed >= 10 },
+  { id: 'veteran50',        name: 'Veteran',           desc: 'Play 50 runs (lifetime).',                       reward: null,      check: (s) => s.stats.runsPlayed >= 50 },
+  { id: 'medic20',          name: 'Medic',             desc: 'Collect 20 heals (lifetime).',                   reward: null,      check: (s) => s.stats.healsCollected >= 20 },
+  { id: 'armory20',         name: 'Armory',            desc: 'Collect 20 gun pickups (lifetime).',             reward: null,      check: (s) => s.stats.ammoCollected >= 20 },
+  { id: 'six_lanes',        name: 'Wide Load',         desc: 'Reach all 6 lanes in a run.',                    reward: null,      check: (s, r) => (r.maxLanes || 0) >= 6 },
+  { id: 'big_spender',      name: 'Big Spender',       desc: 'Buy a cosmetic in the shop.',                    reward: null,      check: (s) => s.stats.creditsSpent >= 1 },
+  { id: 'rich_500',         name: 'Rich',              desc: 'Earn 500 credits (lifetime).',                  reward: null,      check: (s) => s.stats.creditsEarnedLifetime >= 500 },
+  { id: 'dailygrinder',     name: 'Daily Grinder',     desc: 'Complete a Daily Challenge run.',                reward: 'grinder', check: (s) => s.daily.played },
+  { id: 'high_roller',      name: 'High Roller',       desc: 'Reach a high score of 1000+.',                  reward: null,      check: (s) => s.highScore >= 1000 },
+];
+
+function unlockAchievement(id) {
+  const def = ACHIEVEMENTS.find(a => a.id === id);
+  if (!def || save.achievements[id]) return null;
+  save.achievements[id] = true;
+  if (def.reward && !save.unlocked.skins.includes(def.reward)) {
+    save.unlocked.skins.push(def.reward);
+  }
+  playSound('achievement');
+  return def;
+}
+
+function checkAchievements(runCtx) {
+  const newly = [];
+  for (const a of ACHIEVEMENTS) {
+    if (save.achievements[a.id]) continue;
+    if (a.check(save, runCtx)) {
+      const def = unlockAchievement(a.id);
+      if (def) newly.push(def);
+    }
+  }
+  if (newly.length) saveGame();
+  return newly;
+}
+
+/* ---------------------------------------------------------------------
+   DETERMINISTIC RNG (used for Daily Challenge so every player gets the
+   same run on a given UTC date)
+   --------------------------------------------------------------------- */
+function hashStringToInt(str) {
+  let h = 1779033703 ^ str.length;
+  for (let i = 0; i < str.length; i++) {
+    h = Math.imul(h ^ str.charCodeAt(i), 3432918353);
+    h = (h << 13) | (h >>> 19);
+  }
+  return (h ^ (h >>> 16)) >>> 0;
+}
+function mulberry32(seed) {
+  return function () {
+    seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function todayStr() { return new Date().toISOString().slice(0, 10); }
+let rand = Math.random; // swapped to a seeded generator during Daily Challenge runs
+
+/* ---------------------------------------------------------------------
+   CORE GAME (canvas, movement, collisions — unchanged from prior build,
+   with small hooks added for stats/credits/effects/sound)
+   --------------------------------------------------------------------- */
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const COLS = 22, ROWS = 34, CELL = 18;
+canvas.width = COLS * CELL;
+canvas.height = ROWS * CELL;
+
+const TRACK_TOP = 1, TRACK_BOTTOM = ROWS - 2;
+const TRACK_LEFT = 1, TRACK_RIGHT = COLS - 2;
+const PLAYER_ROW = TRACK_BOTTOM - 1;
+const MAX_LANES = 6, MAX_LIVES = 5, MAX_AMMO = 15;
+
+let state = 'start';      // 'start' | 'playing' | 'paused' | 'over'
+let overPhase = null;     // 'revive' | 'final' (only meaningful when state === 'over')
+let menuScreen = 'start'; // which .screen to show while state === 'start'
+let dailyModeActive = false;
+
+let numLanes, playerLane, lives, ammo, score;
+let entities, bullets, particles;
+let startTime;
+let fallAcc, spawnAcc, bulletAcc, scoreTickAcc;
+let lastFrame = 0;
+let flashColor = null, flashAlpha = 0;
+
+let runObstaclesDestroyed = 0, runMaxLanes = 3;
+let runFinalized = false, adUsedThisRun = false, doubleCreditsUsed = false;
+let lastCreditsEarned = 0;
+
+const overlay = document.getElementById('overlay');
+const startBtn = document.getElementById('startBtn');
+const hudScore = document.getElementById('hudScore');
+const hudBest = document.getElementById('hudBest');
+const chipLives = document.getElementById('chipLives');
+const chipAmmo = document.getElementById('chipAmmo');
+const chipLanes = document.getElementById('chipLanes');
+
+function laneWidth() { return (TRACK_RIGHT - TRACK_LEFT) / numLanes; }
+function laneCol(lane) { return Math.round(TRACK_LEFT + laneWidth() * (lane + 0.5)); }
+function currentSkin() { return SKINS.find(s => s.id === save.equippedSkin) || SKINS[0]; }
+
+function resetGame() {
+  numLanes = 3; playerLane = 1;
+  lives = 3; ammo = 0; score = 0;
+  entities = []; bullets = []; particles = [];
+  startTime = performance.now();
+  fallAcc = 0; spawnAcc = 0; bulletAcc = 0; scoreTickAcc = 0;
+  flashColor = null; flashAlpha = 0;
+  runObstaclesDestroyed = 0; runMaxLanes = 3;
+  runFinalized = false; adUsedThisRun = false; doubleCreditsUsed = false;
+}
+
+function spawnEntity() {
+  const lane = Math.floor(rand() * numLanes);
+  if (entities.some(e => e.row === TRACK_TOP && e.lane === lane)) return;
+  const r = rand();
+  let type, glyph, color;
+  if (r < 0.09) { type = 'heal'; glyph = '+'; color = '#4da6ff'; }
+  else if (r < 0.16) { type = 'gun'; glyph = 'G'; color = '#ffee55'; }
+  else if (r < 0.21) { type = 'lane'; glyph = 'L'; color = '#cc66ff'; }
+  else {
+    type = 'obstacle';
+    const gl = ['#', '%', '&', 'X'];
+    glyph = gl[Math.floor(rand() * gl.length)];
+    color = '#ff4444';
+  }
+  entities.push({ lane, row: TRACK_TOP, type, glyph, color });
+}
+
+function difficulty() {
+  const elapsed = (performance.now() - startTime) / 1000;
+  return {
+    fallInterval: Math.max(140, 550 - elapsed * 8),
+    scoreInterval: Math.max(60, 300 - elapsed * 3),
+    spawnInterval: Math.max(260, 900 - elapsed * 6),
+  };
+}
+
+function triggerFlash(color) { flashColor = color; flashAlpha = 0.45; }
+function spawnPopup(lane, row, text, color) {
+  particles.push({ lane, row, text, color, life: 650, maxLife: 650 });
+}
+
+function applyEffect(e) {
+  const col = laneCol(e.lane);
+  if (e.type === 'obstacle') {
+    lives -= 1;
+    triggerFlash('#ff2222');
+    playSound('hit');
+    spawnPopup(e.lane, e.row, '-1', '#ff5555');
+    if (lives <= 0) gameOver();
+  } else if (e.type === 'heal') {
+    lives = Math.min(MAX_LIVES, lives + 1); score += 3;
+    save.stats.healsCollected += 1;
+    triggerFlash('#4da6ff'); playSound('heal');
+    spawnPopup(e.lane, e.row, '+HP', '#4da6ff');
+  } else if (e.type === 'gun') {
+    ammo = Math.min(MAX_AMMO, ammo + 5); score += 3;
+    save.stats.ammoCollected += 1;
+    triggerFlash('#ffee55'); playSound('gun');
+    spawnPopup(e.lane, e.row, '+AMMO', '#ffee55');
+  } else if (e.type === 'lane') {
+    numLanes = Math.min(MAX_LANES, numLanes + 1); score += 3;
+    runMaxLanes = Math.max(runMaxLanes, numLanes);
+    save.stats.lanesCollected += 1;
+    triggerFlash('#cc66ff'); playSound('lane');
+    spawnPopup(e.lane, e.row, '+LANE', '#cc66ff');
+  }
+}
+
+function fire() {
+  if (state !== 'playing' || ammo <= 0) return;
+  ammo -= 1;
+  save.stats.bulletsFired += 1;
+  bullets.push({ lane: playerLane, row: PLAYER_ROW - 1 });
+  playSound('fire');
+}
+
+function moveLane(delta) {
+  if (state !== 'playing') return;
+  playerLane = Math.max(0, Math.min(numLanes - 1, playerLane + delta));
+}
+
+/* ---------------- pause ---------------- */
+function pauseGame() {
+  if (state !== 'playing') return;
+  state = 'paused';
+  renderOverlay();
+}
+function resumeGame() {
+  if (state !== 'paused') return;
+  state = 'playing';
+  lastFrame = performance.now(); // avoid a big dt jump on resume
+  renderOverlay();
+}
+
+/* ---------------- game over flow ---------------- */
+function gameOver() {
+  state = 'over';
+  if (!adUsedThisRun) {
+    overPhase = 'revive';
+    document.getElementById('crashScore').textContent = `SCORE: ${score}`;
+  } else {
+    finalizeRun();
+  }
+  renderOverlay();
+}
+
+async function onWatchAdRevive() {
+  const granted = await showRewardedAd('revive');
+  if (granted) {
+    adUsedThisRun = true;
+    lives = 1;
+    entities = entities.filter(e => !(e.lane === playerLane && Math.abs(e.row - PLAYER_ROW) <= 2));
+    state = 'playing'; overPhase = null;
+    triggerFlash('#33ff33');
+    renderOverlay();
+  }
+}
+
+function finalizeRun() {
+  if (runFinalized) return;
+  runFinalized = true;
+  const survivalMs = performance.now() - startTime;
+  lastCreditsEarned = Math.floor(score / 20) + runObstaclesDestroyed;
+
+  const priorHigh = save.highScore;
+  save.stats.runsPlayed += 1;
+  save.stats.totalScore += score;
+  save.stats.longestRunMs = Math.max(save.stats.longestRunMs, survivalMs);
+  save.highScore = Math.max(save.highScore, score);
+  save.credits += lastCreditsEarned;
+  save.stats.creditsEarnedLifetime += lastCreditsEarned;
+
+  if (dailyModeActive) {
+    save.daily.date = todayStr();
+    save.daily.played = true;
+    save.daily.bestScore = Math.max(save.daily.bestScore, score);
+  }
+
+  const runCtx = {
+    score, survivalMs,
+    obstaclesDestroyed: runObstaclesDestroyed,
+    maxLanes: runMaxLanes,
+  };
+  const newlyUnlocked = checkAchievements(runCtx);
+
+  submitLeaderboardScore(score);
+  saveGame();
+  playSound('gameover');
+
+  overPhase = 'final';
+  document.getElementById('finalNewHigh').style.display = save.highScore > priorHigh ? 'block' : 'none';
+  document.getElementById('finalStats').innerHTML =
+    `SCORE: ${score}<br>SURVIVED: ${(survivalMs / 1000).toFixed(1)}s<br>` +
+    `OBSTACLES DESTROYED: ${runObstaclesDestroyed}<br>CREDITS EARNED: +${lastCreditsEarned}`;
+  const toastWrap = document.getElementById('finalAchvWrap');
+  toastWrap.innerHTML = newlyUnlocked.length
+    ? '<h2>ACHIEVEMENTS UNLOCKED</h2>' + newlyUnlocked.map(a => `<div class="achvToast">★ ${a.name}</div>`).join('')
+    : '';
+  document.getElementById('doubleCreditsBtn').disabled = lastCreditsEarned <= 0;
+  document.getElementById('doubleCreditsBtn').textContent = '▶ WATCH AD: DOUBLE CREDITS';
+  renderOverlay();
+}
+
+async function onDoubleCredits() {
+  if (doubleCreditsUsed || lastCreditsEarned <= 0) return;
+  const granted = await showRewardedAd('double_credits');
+  if (granted) {
+    doubleCreditsUsed = true;
+    awardCredits(lastCreditsEarned);
+    document.getElementById('doubleCreditsBtn').textContent = 'CREDITS DOUBLED ✓';
+    document.getElementById('doubleCreditsBtn').disabled = true;
+    renderStartStats();
+  }
+}
+
+function endToMenu() {
+  state = 'start'; menuScreen = 'start'; overPhase = null;
+  renderStartStats();
+  renderOverlay();
+}
+
+/* ---------------- update / render loop ---------------- */
+function update(dt) {
+  for (const p of particles) { p.life -= dt; }
+  particles = particles.filter(p => p.life > 0);
+  if (flashAlpha > 0) flashAlpha = Math.max(0, flashAlpha - dt * 0.0025);
+
+  if (state !== 'playing') return;
+  const d = difficulty();
+  fallAcc += dt; spawnAcc += dt; bulletAcc += dt; scoreTickAcc += dt;
+
+  if (scoreTickAcc >= d.scoreInterval) { scoreTickAcc = 0; score += 1; }
+  if (spawnAcc >= d.spawnInterval) { spawnAcc = 0; spawnEntity(); }
+
+  if (bulletAcc >= 70) {
+    bulletAcc = 0;
+    for (const b of bullets) b.row -= 1;
+    bullets = bullets.filter(b => b.row >= TRACK_TOP - 1);
+    for (const b of bullets) {
+      const idx = entities.findIndex(e => e.type === 'obstacle' && e.lane === b.lane && Math.abs(e.row - b.row) <= 1);
+      if (idx !== -1) {
+        spawnPopup(entities[idx].lane, entities[idx].row, '+5', '#ffffff');
+        entities.splice(idx, 1);
+        b.row = -99; score += 5;
+        runObstaclesDestroyed += 1;
+        save.stats.obstaclesDestroyed += 1;
+        playSound('kill');
+      }
+    }
+    bullets = bullets.filter(b => b.row !== -99);
+  }
+
+  if (fallAcc >= d.fallInterval) {
+    fallAcc = 0;
+    for (const e of entities) e.row += 1;
+    for (const e of [...entities]) {
+      if (e.row === PLAYER_ROW && e.lane === playerLane) {
+        applyEffect(e);
+        const i = entities.indexOf(e);
+        if (i !== -1) entities.splice(i, 1);
+      }
+    }
+    entities = entities.filter(e => e.row <= TRACK_BOTTOM);
+  }
+
+  hudScore.textContent = `SCORE ${score}`;
+  hudBest.textContent = `BEST ${save.highScore}`;
+  chipLives.textContent = '♥'.repeat(lives) + '·'.repeat(MAX_LIVES - lives);
+  chipAmmo.textContent = `AMMO ${ammo}`;
+  chipLanes.textContent = `LANES ${numLanes}`;
+}
+
+function drawGlyph(str, col, row, color, alpha = 1) {
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = color;
+  ctx.fillText(str, col * CELL, row * CELL);
+  ctx.globalAlpha = 1;
+}
+
+function draw() {
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.font = `${CELL - 3}px 'Courier New', monospace`;
+  ctx.textBaseline = 'top';
+
+  const dash = '-'.repeat(COLS);
+  drawGlyph(dash, 0, TRACK_TOP - 1, '#1f8f1f');
+  drawGlyph(dash, 0, TRACK_BOTTOM + 1, '#1f8f1f');
+  for (let r = TRACK_TOP; r <= TRACK_BOTTOM; r++) {
+    drawGlyph('|', 0, r, '#1f8f1f');
+    drawGlyph('|', COLS - 1, r, '#1f8f1f');
+  }
+
+  for (let l = 1; l < numLanes; l++) {
+    const c = Math.round(TRACK_LEFT + laneWidth() * l);
+    for (let r = TRACK_TOP; r <= TRACK_BOTTOM; r += 2) {
+      drawGlyph(':', c, r, '#0a3d0a');
+    }
+  }
+
+  for (const e of entities) {
+    if (e.row >= TRACK_TOP && e.row <= TRACK_BOTTOM) {
+      drawGlyph(e.glyph, laneCol(e.lane), e.row, e.color);
+    }
+  }
+  for (const b of bullets) {
+    if (b.row >= TRACK_TOP && b.row <= TRACK_BOTTOM) {
+      drawGlyph('^', laneCol(b.lane), b.row, '#ffffff');
+    }
+  }
+
+  if (state !== 'start') {
+    const skin = currentSkin();
+    drawGlyph(skin.glyph, laneCol(playerLane), PLAYER_ROW, skin.color);
+  }
+
+  // floating popups
+  for (const p of particles) {
+    const t = 1 - p.life / p.maxLife;
+    const row = p.row - t * 1.5;
+    if (row >= TRACK_TOP && row <= TRACK_BOTTOM) {
+      drawGlyph(p.text, laneCol(p.lane), row, p.color, Math.max(0, p.life / p.maxLife));
+    }
+  }
+
+  // screen flash
+  if (flashAlpha > 0 && flashColor) {
+    ctx.globalAlpha = flashAlpha;
+    ctx.fillStyle = flashColor;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.globalAlpha = 1;
+  }
+}
+
+function loop(t) {
+  const dt = t - lastFrame;
+  lastFrame = t;
+  update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+
+/* ---------------- run lifecycle ---------------- */
+function startRun(daily) {
+  dailyModeActive = !!daily;
+  rand = dailyModeActive ? mulberry32(hashStringToInt(todayStr())) : Math.random;
+  resetGame();
+  state = 'playing'; overPhase = null;
+  renderOverlay();
+}
+
+/* =========================================================================
+   UI / SCREEN MANAGEMENT
+   ========================================================================= */
+function showScreen(name) {
+  menuScreen = name;
+  renderOverlay();
+  if (name === 'shop') renderShop();
+  if (name === 'achv') renderAchievements();
+  if (name === 'settings') renderSettingsScreen();
+  if (name === 'leaderboard') renderLeaderboardScreen();
+  if (name === 'start') renderStartStats();
+}
+
+function renderOverlay() {
+  const screens = document.querySelectorAll('.screen');
+  screens.forEach(s => s.classList.remove('active'));
+
+  let show;
+  if (state === 'playing') { overlay.style.display = 'none'; return; }
+  overlay.style.display = 'flex';
+
+  if (state === 'paused') show = 'paused';
+  else if (state === 'over' && overPhase === 'revive') show = 'crash';
+  else if (state === 'over' && overPhase === 'final') show = 'final';
+  else show = menuScreen; // 'start' state
+
+  const el = document.getElementById('scr-' + show);
+  if (el) el.classList.add('active');
+}
+
+function renderStartStats() {
+  const s = save;
+  const achvCount = Object.keys(s.achievements).length;
+  const dailyNote = (s.daily.date === todayStr() && s.daily.played)
+    ? `Today's best: ${s.daily.bestScore}` : 'Not played today';
+  document.getElementById('startStats').innerHTML =
+    `HIGH SCORE: ${s.highScore} &nbsp;|&nbsp; CREDITS: ${s.credits}<br>` +
+    `ACHIEVEMENTS: ${achvCount}/${ACHIEVEMENTS.length} &nbsp;|&nbsp; RUNS: ${s.stats.runsPlayed}<br>` +
+    `<span style="color:#cc66ff;">DAILY: ${dailyNote}</span>`;
+}
+
+function renderShop() {
+  document.getElementById('shopCredits').textContent = `CREDITS: ${save.credits}`;
+  const list = document.getElementById('shopList');
+  list.innerHTML = SKINS.map(sk => {
+    const owned = save.unlocked.skins.includes(sk.id);
+    const equipped = save.equippedSkin === sk.id;
+    let action;
+    if (equipped) action = `<button class="btn small" disabled>EQUIPPED</button>`;
+    else if (owned) action = `<button class="btn small" onclick="equipSkin('${sk.id}')">EQUIP</button>`;
+    else if (sk.source === 'shop') action = `<button class="btn small" ${save.credits < sk.cost ? 'disabled' : ''} onclick="buySkin('${sk.id}')">BUY ${sk.cost}c</button>`;
+    else action = `<button class="btn small" disabled>LOCKED</button>`;
+    return `<div class="listItem ${owned ? '' : 'locked'}">
+      <span class="glyphPreview" style="color:${sk.color}">${sk.glyph}</span>
+      <span style="flex:1;">${sk.name}<br><span class="meta">${sk.source === 'shop' ? 'Shop item' : (owned ? 'Achievement reward' : 'Unlock via achievement')}</span></span>
+      ${action}
+    </div>`;
+  }).join('');
+}
+
+function buySkin(id) {
+  const sk = SKINS.find(s => s.id === id);
+  if (!sk || sk.cost <= 0 || save.unlocked.skins.includes(id) || save.credits < sk.cost) return;
+  save.credits -= sk.cost;
+  save.stats.creditsSpent += sk.cost;
+  save.unlocked.skins.push(id);
+  playSound('purchase');
+  checkAchievements({});
+  saveGame();
+  renderShop();
+}
+function equipSkin(id) {
+  if (!save.unlocked.skins.includes(id)) return;
+  save.equippedSkin = id;
+  saveGame();
+  renderShop();
+}
+
+function renderAchievements() {
+  const count = Object.keys(save.achievements).length;
+  document.getElementById('achvProgress').textContent = `${count} / ${ACHIEVEMENTS.length} UNLOCKED`;
+  document.getElementById('achvList').innerHTML = ACHIEVEMENTS.map(a => {
+    const done = !!save.achievements[a.id];
+    return `<div class="listItem ${done ? '' : 'locked'}">
+      <span style="width:16px;">${done ? '★' : '☆'}</span>
+      <span style="flex:1;">${a.name}<br><span class="meta">${a.desc}</span></span>
+    </div>`;
+  }).join('');
+}
+
+function applySettingsToUI() {
+  document.getElementById('soundToggleBtn').textContent = `SOUND: ${save.settings.sound ? 'ON' : 'OFF'}`;
+  document.getElementById('pauseSoundBtn').textContent = `SOUND: ${save.settings.sound ? 'ON' : 'OFF'}`;
+  document.getElementById('crtToggleBtn').textContent = `CRT FX: ${save.settings.crt ? 'ON' : 'OFF'}`;
+  document.getElementById('scan').style.display = save.settings.crt ? 'block' : 'none';
+}
+function renderSettingsScreen() { applySettingsToUI(); }
+function toggleSound() { save.settings.sound = !save.settings.sound; saveGame(); applySettingsToUI(); }
+function toggleCrt() { save.settings.crt = !save.settings.crt; saveGame(); applySettingsToUI(); }
+
+function renderLeaderboardScreen() {
+  document.getElementById('leaderboardBody').innerHTML =
+    `Your high score: <b>${save.highScore}</b><br><br>` +
+    `Online leaderboard isn't connected yet — <code>submitLeaderboardScore()</code> and ` +
+    `<code>fetchLeaderboardTop()</code> are stubbed and ready to wire up to a backend.`;
+  fetchLeaderboardTop(10).then(rows => {
+    if (rows.length) {
+      document.getElementById('leaderboardBody').innerHTML +=
+        '<br><br>' + rows.map((r, i) => `${i + 1}. ${r.name} — ${r.score}`).join('<br>');
+    }
+  });
+}
+
+/* =========================================================================
+   INPUT WIRING
+   ========================================================================= */
+window.addEventListener('keydown', (e) => {
+  const k = e.key.toLowerCase();
+  if (k === 'arrowleft' || k === 'a') moveLane(-1);
+  else if (k === 'arrowright' || k === 'd') moveLane(1);
+  else if (k === ' ' || k === 'f') { e.preventDefault(); fire(); }
+  else if (k === 'p' || k === 'escape') {
+    if (state === 'playing') pauseGame();
+    else if (state === 'paused') resumeGame();
+  }
+  else if (k === 'enter' && state === 'start' && menuScreen === 'start') startBtn.click();
+});
+
+document.getElementById('leftBtn').addEventListener('click', () => moveLane(-1));
+document.getElementById('rightBtn').addEventListener('click', () => moveLane(1));
+document.getElementById('fireBtn').addEventListener('click', fire);
+document.getElementById('pauseBtn').addEventListener('click', pauseGame);
+document.getElementById('resumeBtn').addEventListener('click', resumeGame);
+document.getElementById('quitBtn').addEventListener('click', () => { finalizeRun(); overPhase = 'final'; renderOverlay(); });
+document.getElementById('pauseSoundBtn').addEventListener('click', toggleSound);
+
+document.getElementById('startBtn').addEventListener('click', () => startRun(false));
+document.getElementById('dailyBtn').addEventListener('click', () => startRun(true));
+document.getElementById('shopBtn').addEventListener('click', () => showScreen('shop'));
+document.getElementById('achvBtn').addEventListener('click', () => showScreen('achv'));
+document.getElementById('howtoBtn').addEventListener('click', () => showScreen('howto'));
+document.getElementById('settingsBtn').addEventListener('click', () => showScreen('settings'));
+document.getElementById('leaderboardBtn').addEventListener('click', () => showScreen('leaderboard'));
+
+document.getElementById('soundToggleBtn').addEventListener('click', toggleSound);
+document.getElementById('crtToggleBtn').addEventListener('click', toggleCrt);
+document.getElementById('resetSaveBtn').addEventListener('click', () => {
+  if (confirm('Erase all saved progress? This cannot be undone.')) {
+    resetSaveData();
+    alert('Save data cleared.');
+  }
+});
+
+document.getElementById('watchAdBtn').addEventListener('click', onWatchAdRevive);
+document.getElementById('noThanksBtn').addEventListener('click', finalizeRun);
+document.getElementById('doubleCreditsBtn').addEventListener('click', onDoubleCredits);
+document.getElementById('restartBtn').addEventListener('click', () => startRun(dailyModeActive));
+
+/* =========================================================================
+   BOOT
+   ========================================================================= */
+loadGame();
+applySettingsToUI();
+renderStartStats();
+numLanes = 3; playerLane = 1; lives = 3; ammo = 0; score = 0;
+entities = []; bullets = []; particles = [];
+chipLives.textContent = '♥♥♥··';
+hudBest.textContent = `BEST ${save.highScore}`;
+renderOverlay();
+draw();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
