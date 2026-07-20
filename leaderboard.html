@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>ASCII_ARCADE // LEADERBOARD_HUB</title>
-<script src="./leaderboard-client.js" onerror="console.warn('[Leaderboard] client script missing.')"></script>
+<script type="module" src="./leaderboard-client.js" onerror="console.warn('[Leaderboard] client script missing.')"></script>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
@@ -87,6 +87,9 @@
 // root and adjust each game's <script src> to match your actual layout.
 
 async function renderBoards() {
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  }
   const cards = document.querySelectorAll('.gameCard');
   for (const card of cards) {
     const gameId = card.dataset.gameId;
@@ -101,7 +104,7 @@ async function renderBoards() {
         tbody.innerHTML = '<tr><td colspan="3" class="empty">No scores yet — be the first.</td></tr>';
       } else {
         tbody.innerHTML = rows.map((r, i) =>
-          `<tr><td class="rank">${i + 1}</td><td>${(r.name || 'ANON').slice(0, 12)}</td><td>${r.score}</td></tr>`
+          `<tr><td class="rank">${i + 1}</td><td>${escapeHtml((r.name || 'ANON').slice(0, 12))}</td><td>${r.score}</td></tr>`
         ).join('');
       }
     } catch (err) {
