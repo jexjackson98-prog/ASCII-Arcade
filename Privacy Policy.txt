@@ -1,0 +1,79 @@
+# Privacy Policy
+
+**Last Updated:** July 22, 2026
+
+ASCII Arcade ("we," "our," or "us") respects your privacy. This Privacy Policy explains how our games collect, use, and share information.
+
+This policy applies to all applications published under the ASCII Arcade name unless otherwise stated.
+
+## Information We Collect
+
+Our games are designed to collect as little personal information as possible.
+
+Depending on the game and its features, the following information may be collected:
+
+* Gameplay information such as scores submitted to online leaderboards.
+* Device information that may be collected automatically by third-party services used within the app.
+* Advertising-related information used to display relevant advertisements.
+
+We do not intentionally collect sensitive personal information.
+
+## Leaderboards
+
+Some ASCII Arcade games include online leaderboards powered by Google Firebase.
+
+When you submit a score, information such as your chosen player name, score, and submission time may be stored to provide leaderboard functionality.
+
+## Advertising
+
+Some ASCII Arcade games display advertisements using Google AdMob.
+
+AdMob may collect information such as device identifiers, approximate location, and advertising identifiers to provide and measure advertisements.
+
+For more information about how Google collects and processes data, please visit:
+
+https://policies.google.com/privacy
+
+## Third-Party Services
+
+Our applications may use the following services:
+
+* Google Firebase
+* Google AdMob
+* Google Play Services
+
+These services operate under their own privacy policies and may collect information as described in their documentation.
+
+## How We Use Information
+
+Information collected through our applications may be used to:
+
+* Operate the game.
+* Maintain online leaderboards.
+* Improve game stability and performance.
+* Display advertisements.
+* Prevent abuse or fraudulent leaderboard submissions.
+
+## Children's Privacy
+
+Our applications are not specifically directed toward children under the age of 13.
+
+If you believe a child has provided personal information through one of our applications, please contact us so we can investigate and, if appropriate, remove the information.
+
+## Data Security
+
+We take reasonable measures to protect the information used by our applications. However, no method of electronic storage or transmission over the Internet can be guaranteed to be completely secure.
+
+## Changes to This Policy
+
+We may update this Privacy Policy from time to time. Any changes will be reflected by updating the "Last Updated" date at the top of this page.
+
+## Contact
+
+If you have any questions regarding this Privacy Policy, you may contact:
+
+Developer: ASCII Arcade
+
+Email: [YOUR EMAIL ADDRESS]
+
+Website: [YOUR WEBSITE OR GITHUB PAGES URL]
